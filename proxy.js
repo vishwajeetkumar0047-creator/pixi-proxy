@@ -3,12 +3,17 @@ import http from 'node:http';
 // Bot dashboard address (no trailing slash). Set TARGET in Render > Environment.
 const TARGET = (process.env.TARGET || 'http://bots.meowlix.us:3627').replace(/\/+$/, '');
 const TARGET_ORIGIN = new URL(TARGET).origin;
+
+// Leave this UNSET when the bot's DASHBOARD_BASE_URL is the Render/custom domain
+// (e.g. https://pixi.vexron.online). Only set it if the bot's base URL is different.
+const BOT_ORIGIN = process.env.BOT_ORIGIN ? new URL(process.env.BOT_ORIGIN).origin : null;
+
 const PORT = process.env.PORT || 3000; // Render sets PORT automatically
 const TIMEOUT_MS = 25_000;
 const SKIP = new Set(['host', 'connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'content-length', 'content-encoding']);
 
 http.createServer(async (req, res) => {
-  // Render health check and a simple status page
+  // Render health check
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ status: 'ok', target: TARGET }));
@@ -20,21 +25,23 @@ http.createServer(async (req, res) => {
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
 
     const publicHost = req.headers.host || '';
-    const publicOrigin = publicHost ? `https://${publicHost}` : '';
 
     const headers = {};
     for (const [key, value] of Object.entries(req.headers)) {
       if (!SKIP.has(key)) headers[key] = value;
     }
 
-    // The bot blocks POSTs whose Origin is not its own base URL.
-    // Requests coming from this proxy's own domain are rewritten to the bot's origin.
-    if (headers.origin && (headers.origin === publicOrigin || headers.origin === `http://${publicHost}`)) {
-      headers.origin = TARGET_ORIGIN;
+    // Only rewrite Origin/Referer when BOT_ORIGIN is set (bot's base URL differs from this domain)
+    if (BOT_ORIGIN) {
+      const publicOrigins = [`https://${publicHost}`, `http://${publicHost}`];
+      if (headers.origin && publicOrigins.includes(headers.origin)) {
+        headers.origin = BOT_ORIGIN;
+      }
+      if (headers.referer) {
+        headers.referer = headers.referer.replace(/^https?:\/\/[^/]+/, BOT_ORIGIN);
+      }
     }
-    if (headers.referer) {
-      headers.referer = headers.referer.replace(/^https?:\/\/[^/]+/, TARGET_ORIGIN);
-    }
+
     headers['x-forwarded-host'] = publicHost;
     headers['x-forwarded-proto'] = 'https';
     headers['x-forwarded-for'] = req.socket.remoteAddress || '';
@@ -66,7 +73,7 @@ http.createServer(async (req, res) => {
     res.end(data);
   } catch (error) {
     const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
-    console.error('Proxy error:', timedOut ? 'upstream timeout' : error.message);
+    console.error('Proxy error:', timedOut ? 'upstream timeout' : (error.cause?.code || error.message));
     res.writeHead(timedOut ? 504 : 502, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end(timedOut
       ? 'The bot took too long to respond. Try again in a minute.'
