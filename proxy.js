@@ -1,7 +1,7 @@
 import http from 'node:http';
 
-const TARGET = process.env.TARGET || 'http://matrix.nexifyhost.fun:19104';
-const PORT = process.env.PORT || 3000;
+const TARGET = process.env.TARGET || 'http://bots.meowlix.us:3627';
+const PORT = process.env.PORT || 3627;
 const SKIP = new Set(['host', 'connection', 'content-length', 'content-encoding', 'transfer-encoding']);
 
 http.createServer(async (req, res) => {
