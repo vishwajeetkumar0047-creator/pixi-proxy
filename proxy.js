@@ -1,7 +1,7 @@
 import http from 'node:http';
 
 // Bot dashboard address (no trailing slash). Set TARGET in Render > Environment.
-const TARGET = (process.env.TARGET || 'http://bots.meowlix.us:3627').replace(/\/+$/, '');
+const TARGET = (process.env.TARGET || 'http://bots.meowlix.us:3514').replace(/\/+$/, '');
 const TARGET_ORIGIN = new URL(TARGET).origin;
 
 // Leave this UNSET when the bot's DASHBOARD_BASE_URL is the Render/custom domain
